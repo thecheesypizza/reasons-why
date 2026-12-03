@@ -24,7 +24,7 @@ Anyone who knows the ntfy topic can read your alerts, so make it long and random
 ```
 Expected: JSON reports from the printer scroll by. If you get a connection or authentication error, stop and
 tell Claude: the fallback is reading status through Bambu's cloud feed instead. When it works, press Ctrl-C and
-save a few reports (with the serial number and access code removed) so the X2D's dual-nozzle fields can be mapped.
+also leave the printer idle for about 5 minutes with `probe` running and note whether reports keep arriving at least every 2 minutes (if they stop, the watcher would send false "offline" alerts, so tell Claude). Save a few reports (with the serial number and access code removed) so the X2D's dual-nozzle fields can be mapped.
 
 ## 4. ntfy on your phone
 Install the **ntfy** app on the iPhone, subscribe to your topic, and allow notifications. Alerts then mirror to

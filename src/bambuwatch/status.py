@@ -63,16 +63,30 @@ def _hms(raw: Any) -> tuple[str, ...]:
     return tuple(out)
 
 
-def _ams(raw: Any) -> tuple[dict, ...]:
-    units = []
-    for unit in (raw or {}).get("ams", []) if isinstance(raw, dict) else []:
-        trays = [
-            {"slot": t.get("id"), "type": t.get("tray_type"), "color": t.get("tray_color"), "remain": t.get("remain")}
-            for t in unit.get("tray", [])
-            if isinstance(t, dict)
-        ]
-        units.append({"id": unit.get("id"), "humidity": unit.get("humidity"), "trays": trays})
-    return tuple(units)
+def _merge_ams(prev: tuple[dict, ...], raw: Any) -> tuple[dict, ...]:
+    """Merge an AMS delta into the previous units by unit id and tray id; only keys present are overwritten."""
+    if not isinstance(raw, dict) or not isinstance(raw.get("ams"), list):
+        return prev
+    units = {u["id"]: {**u, "trays": [dict(t) for t in u["trays"]]} for u in prev}
+    for unit in raw["ams"]:
+        if not isinstance(unit, dict):
+            continue
+        uid = unit.get("id")
+        cur = units.setdefault(uid, {"id": uid, "humidity": None, "trays": []})
+        if "humidity" in unit:
+            cur["humidity"] = unit["humidity"]
+        for t in unit.get("tray") or []:
+            if not isinstance(t, dict):
+                continue
+            slot = t.get("id")
+            tray = next((x for x in cur["trays"] if x["slot"] == slot), None)
+            if tray is None:
+                tray = {"slot": slot, "type": None, "color": None, "remain": None}
+                cur["trays"].append(tray)
+            for src, dst in (("tray_type", "type"), ("tray_color", "color"), ("remain", "remain")):
+                if src in t:
+                    tray[dst] = t[src]
+    return tuple(units.values())
 
 
 def merge_report(prev: Status, raw: dict, now: float) -> Status:
@@ -95,6 +109,6 @@ def merge_report(prev: Status, raw: dict, now: float) -> Status:
         changes["print_error"] = int(p["print_error"] or 0)
     if "hms" in p:
         changes["hms"] = _hms(p["hms"])
-    if "ams" in p and p["ams"]:
-        changes["ams"] = _ams(p["ams"])
+    if "ams" in p:
+        changes["ams"] = _merge_ams(prev.ams, p["ams"])
     return replace(prev, **changes)

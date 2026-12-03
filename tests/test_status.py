@@ -48,3 +48,28 @@ def test_print_error_code_shows_in_errors_and_clears():
     assert s.errors == ["Error 0300400C"]
     s = merge_report(s, {"print": {"print_error": 0}}, now=2.0)
     assert s.errors == []
+
+
+def ams_report(unit):
+    return {"print": {"ams": unit}}
+
+
+def test_ams_delta_without_unit_list_keeps_previous():
+    first = merge_report(Status(), load("report_single_nozzle.json"), now=1.0)
+    second = merge_report(first, ams_report({"tray_now": "1", "ams_exist_bits": "1"}), now=2.0)
+    assert second.ams == first.ams and second.ams[0]["trays"][0]["type"] == "PLA"
+
+
+def test_ams_remain_only_delta_keeps_type_color_and_humidity():
+    first = merge_report(Status(), load("report_single_nozzle.json"), now=1.0)
+    delta = ams_report({"ams": [{"id": "0", "tray": [{"id": "0", "remain": 70}]}]})
+    tray = merge_report(first, delta, now=2.0).ams[0]["trays"][0]
+    assert (tray["type"], tray["color"], tray["remain"]) == ("PLA", "FF0000FF", 70)
+    assert merge_report(first, delta, now=2.0).ams[0]["humidity"] == "4"
+
+
+def test_ams_delta_adds_new_unit_and_tray():
+    first = merge_report(Status(), load("report_single_nozzle.json"), now=1.0)
+    delta = ams_report({"ams": [{"id": "1", "humidity": "3", "tray": [{"id": "2", "tray_type": "PETG", "remain": 50}]}]})
+    ams = merge_report(first, delta, now=2.0).ams
+    assert [u["id"] for u in ams] == ["0", "1"] and ams[1]["trays"][0]["type"] == "PETG"

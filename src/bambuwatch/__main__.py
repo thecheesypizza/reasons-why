@@ -30,7 +30,7 @@ def cmd_run(args) -> int:
     watcher = Watcher(cfg)
     client = PrinterClient(cfg, watcher.on_report)
     stop = threading.Event()
-    threading.Thread(target=watcher.run_ticker, args=(stop,), daemon=True).start()
+    threading.Thread(target=watcher.run_loop, args=(stop,), daemon=True).start()
     client.start()
     try:
         create_app(watcher.status).run(host="0.0.0.0", port=cfg.web_port, threaded=True, use_reloader=False)
